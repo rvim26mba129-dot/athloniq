@@ -5,6 +5,8 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import next from "next";
 import selfsigned from "selfsigned";
+import express from "express";
+import { ExpressPeerServer } from "peer";
 
 const dev = process.argv.includes("--dev");
 const port = Number(process.env.PORT || 3443);
@@ -44,12 +46,20 @@ const app = next({ dev });
 const handle = app.getRequestHandler();
 await app.prepare();
 
-createServer({ key: readFileSync(".certs/key.pem"), cert: readFileSync(".certs/cert.pem") }, (req, res) => handle(req, res)).listen(
+const server = createServer({ key: readFileSync(".certs/key.pem"), cert: readFileSync(".certs/cert.pem") }, (req, res) => {
+  if (req.url?.startsWith("/peerjs")) return signalling(req, res);
+  return handle(req, res);
+});
+// WebRTC signalling (PeerJS) served from the same origin, so LAN demos need no internet.
+const signalling = express();
+signalling.use("/peerjs", ExpressPeerServer(server, { path: "/" }));
+
+server.listen(
   port,
   "0.0.0.0",
   () => {
     console.log(`\nATHLONIQ (${dev ? "dev" : "production"}) running over HTTPS. Open on your phone:`);
-    for (const ip of ips) console.log(`  https://${ip}:${port}/squat`);
+    for (const ip of ips) console.log(`  https://${ip}:${port}/live`);
     console.log("\nThe browser will warn about the certificate (self-signed). Tap Advanced, then Proceed.\n");
   },
 );

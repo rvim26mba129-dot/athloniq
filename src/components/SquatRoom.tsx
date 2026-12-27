@@ -2,17 +2,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { PoseLandmarker } from "@mediapipe/tasks-vision";
-import { SquatAnalyzer, Frame, Rep, LM } from "@/lib/pose/squat";
+import type Peer from "peerjs";
+import type { DataConnection } from "peerjs";
+import { SquatAnalyzer, Frame, Rep } from "@/lib/pose/squat";
+import { drawSkeleton } from "@/lib/pose/draw";
+import { Msg, Telemetry, newPeer, packLm, peerId } from "@/lib/live";
 
 const LOCAL_MODEL = "/models/pose_landmarker_lite.task";
 const REMOTE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task";
-const EDGES = [[11,12],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[11,13],[13,15],[12,14],[14,16],[27,31],[28,32]];
 
 type Status = "idle" | "loading" | "running" | "error";
 type Facing = "user" | "environment";
 
-export default function SquatRoom() {
+export default function SquatRoom({ room }: { room?: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const analyzer = useRef(new SquatAnalyzer());
@@ -20,6 +23,10 @@ export default function SquatRoom() {
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<PoseLandmarker | null>(null);
   const wakeRef = useRef<WakeLockSentinel | null>(null);
+  const peerRef = useRef<Peer | null>(null);
+  const connRef = useRef<DataConnection | null>(null);
+  const lastSend = useRef(0);
+  const lastRepsSent = useRef(-1);
   const lastVideoT = useRef(-1);
   const lastUi = useRef(0);
   const [status, setStatus] = useState<Status>("idle");
@@ -28,6 +35,8 @@ export default function SquatRoom() {
   const [frame, setFrame] = useState<Frame | null>(null);
   const [reps, setReps] = useState<Rep[]>([]);
   const [ended, setEnded] = useState(false);
+  const [link, setLink] = useState<"off" | "waiting" | "connected">("off");
+  const [note, setNote] = useState("");
 
   const stop = useCallback(() => {
     cancelAnimationFrame(rafRef.current);
@@ -37,6 +46,10 @@ export default function SquatRoom() {
     landmarkerRef.current = null;
     wakeRef.current?.release().catch(() => {});
     wakeRef.current = null;
+    connRef.current = null;
+    peerRef.current?.destroy();
+    peerRef.current = null;
+    setLink("off");
     setStatus("idle");
   }, []);
   useEffect(() => stop, [stop]);
@@ -55,6 +68,8 @@ export default function SquatRoom() {
       const v = videoRef.current!;
       v.srcObject = stream; await v.play();
       try { wakeRef.current = (await navigator.wakeLock?.request("screen")) ?? null; } catch { /* optional */ }
+
+      if (room) await connectCoach(stream);
 
       const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
       const fileset = await FilesetResolver.forVisionTasks("/wasm");
@@ -79,6 +94,45 @@ export default function SquatRoom() {
     }
   }
 
+  async function connectCoach(stream: MediaStream) {
+    const peer = await newPeer(peerId(room!, "athlete"));
+    peerRef.current = peer;
+    setLink("waiting");
+    const attempt = () => {
+      if (peerRef.current !== peer || peer.destroyed) return;
+      const conn = peer.connect(peerId(room!, "coach"), { reliable: true, serialization: "json" });
+      conn.on("open", () => {
+        connRef.current = conn;
+        lastRepsSent.current = -1;
+        setLink("connected");
+        peer.call(peerId(room!, "coach"), stream);
+      });
+      conn.on("data", (d) => { const m = d as Msg; if (m.t === "note") setNote(m.text); });
+      conn.on("close", () => { if (connRef.current === conn) connRef.current = null; setLink("waiting"); setTimeout(attempt, 2000); });
+    };
+    peer.on("error", (e) => {
+      if (e.type === "peer-unavailable") setTimeout(attempt, 2000);
+      else if (e.type === "unavailable-id") setError("This room already has an athlete connected. Use a new room code.");
+    });
+    peer.on("open", attempt);
+  }
+
+  function sendLive(f: Frame, lm: Parameters<typeof packLm>[0] | undefined, now: number) {
+    const conn = connRef.current;
+    if (!conn?.open) return;
+    const a = analyzer.current;
+    if (a.reps.length !== lastRepsSent.current) { lastRepsSent.current = a.reps.length; conn.send({ t: "reps", reps: a.reps }); }
+    if (now - lastSend.current < 66) return;
+    lastSend.current = now;
+    const msg: Telemetry = {
+      t: "m", ok: f.ok, knee: f.knee, hip: f.hipAngle, lean: f.lean, phase: f.phase,
+      reps: a.reps.length, depthOk: a.reps.filter((r) => r.depth).length, warning: f.warning,
+      lm: lm ? packLm(lm) : undefined,
+      trail: a.path.length > 1 ? a.path.slice(-60).flatMap((p) => [+p.x.toFixed(3), +p.y.toFixed(3)]) : undefined,
+    };
+    conn.send(msg);
+  }
+
   function loop() {
     const v = videoRef.current, c = canvasRef.current, lmk = landmarkerRef.current;
     if (!v || !c || !lmk) return;
@@ -89,27 +143,17 @@ export default function SquatRoom() {
       const lm = res.landmarks?.[0];
       const f = analyzer.current.update(lm, now);
       draw(c, v, lm, f);
+      sendLive(f, lm, now);
       if (now - lastUi.current > 100) { lastUi.current = now; setFrame(f); setReps([...analyzer.current.reps]); }
     }
     rafRef.current = requestAnimationFrame(loop);
   }
 
-  function draw(c: HTMLCanvasElement, v: HTMLVideoElement, lm: LM[] | undefined, f: Frame) {
+  function draw(c: HTMLCanvasElement, v: HTMLVideoElement, lm: Parameters<typeof packLm>[0] | undefined, f: Frame) {
     c.width = v.videoWidth; c.height = v.videoHeight;
     const g = c.getContext("2d")!;
-    g.clearRect(0, 0, c.width, c.height);
-    if (!lm) return;
-    g.lineWidth = Math.max(3, c.width / 200); g.strokeStyle = f.ok ? "#c6ff00" : "#ff5555";
-    for (const [a, b] of EDGES) {
-      if ((lm[a].visibility ?? 0) < 0.3 || (lm[b].visibility ?? 0) < 0.3) continue;
-      g.beginPath(); g.moveTo(lm[a].x * c.width, lm[a].y * c.height); g.lineTo(lm[b].x * c.width, lm[b].y * c.height); g.stroke();
-    }
-    const path = analyzer.current.path;
-    if (path.length > 1) {
-      g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.beginPath();
-      path.forEach((p, i) => (i ? g.lineTo(p.x * c.width, p.y * c.height) : g.moveTo(p.x * c.width, p.y * c.height)));
-      g.stroke();
-    }
+    if (!lm) { g.clearRect(0, 0, c.width, c.height); return; }
+    drawSkeleton(g, c.width, c.height, lm, f.ok, analyzer.current.path);
   }
 
   async function flip() {
@@ -130,7 +174,9 @@ export default function SquatRoom() {
           Simulated demo · not medical advice
         </span>
       </div>
-      <h1 className="mt-3 text-xl font-bold sm:text-3xl">Squat <span className="text-lime">· side-on</span></h1>
+      <h1 className="mt-3 text-xl font-bold sm:text-3xl">Squat <span className="text-lime">· side-on</span>
+        {room && <span className="ml-2 text-sm font-normal text-neutral-400">Room {room} · {link === "connected" ? <span className="text-lime">coach connected</span> : link === "waiting" ? "waiting for coach…" : "coach link off"}</span>}
+      </h1>
 
       <div className="mt-3 grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="relative overflow-hidden rounded-xl bg-charcoal">
@@ -146,6 +192,9 @@ export default function SquatRoom() {
             <div className="absolute inset-0 flex items-center justify-center bg-black/60 p-4 text-center text-sm text-neutral-300">
               {status === "loading" ? "Starting camera and loading pose model…" : "Prop the phone up, 2 to 3 m away, hip height, so your whole body is in frame side-on. Then tap Start."}
             </div>
+          )}
+          {note && running && (
+            <button onClick={() => setNote("")} className="absolute inset-x-2 top-14 rounded-lg bg-lime px-3 py-2 text-left text-sm font-semibold text-black shadow-lg">Coach: {note}</button>
           )}
           {frame?.warning && running && (
             <div className="absolute inset-x-0 bottom-0 bg-red-900/85 p-2 text-xs sm:text-sm">{frame.warning}</div>
