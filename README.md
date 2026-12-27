@@ -11,6 +11,7 @@ This repository is an **investor-facing prototype**. It runs on one laptop, and 
 ## What works today
 
 For the full breakdown, with diagrams, specifications and evidence for each item, see **[docs/STATUS.md](docs/STATUS.md)**.
+The plan for the 4 January demo is in **[docs/DEMO_SPEC.md](docs/DEMO_SPEC.md)**.
 
 | Feature | Page | Status |
 |---|---|---|
