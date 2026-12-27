@@ -2,9 +2,9 @@ import Link from "next/link";
 
 export default function Home() {
   return (
-    <main className="mx-auto max-w-5xl px-6 py-20">
+    <main className="mx-auto max-w-5xl px-6 py-12 sm:py-20">
       <p className="text-sm tracking-widest text-lime">ATHLONIQ · PROTOTYPE</p>
-      <h1 className="mt-4 text-5xl font-bold leading-tight">
+      <h1 className="mt-4 text-4xl sm:text-5xl font-bold leading-tight">
         Train with experts.
         <br />
         <span className="text-lime">Improve with intelligence.</span>
@@ -13,8 +13,8 @@ export default function Home() {
         Live online coaching, with computer vision supporting the coach. The AI assists the
         coach. It does not replace one, and it is not medical advice.
       </p>
-      <div className="mt-10 flex gap-4">
-        <Link href="/squat" className="rounded-lg bg-lime px-6 py-3 font-semibold text-black hover:opacity-90">
+      <div className="mt-8 flex gap-4">
+        <Link href="/squat" className="block w-full rounded-lg bg-lime px-6 py-4 text-center sm:w-auto font-semibold text-black hover:opacity-90">
           Try the live squat demo
         </Link>
       </div>

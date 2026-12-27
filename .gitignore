@@ -37,3 +37,6 @@ next-env.d.ts
 
 # model file is fetched by script
 /public/models/*.task
+
+# local self-signed certs
+/.certs
