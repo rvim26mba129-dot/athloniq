@@ -10,6 +10,8 @@ This repository is an **investor-facing prototype**. It runs on one laptop, and 
 
 ## What works today
 
+For the full breakdown, with diagrams, specifications and evidence for each item, see **[docs/STATUS.md](docs/STATUS.md)**.
+
 | Feature | Page | Status |
 |---|---|---|
 | Landing page (dark theme, lime accent) | `/` | Built |
