@@ -12,7 +12,10 @@ export type Telemetry = {
 };
 export type RepsMsg = { t: "reps"; reps: Rep[] };
 export type NoteMsg = { t: "note"; text: string; at: number };
-export type Msg = Telemetry | RepsMsg | NoteMsg;
+export type PingMsg = { t: "ping" };
+export type Msg = Telemetry | RepsMsg | NoteMsg | PingMsg;
+export const HEARTBEAT_MS = 2000;
+export const STALE_MS = 7000;
 
 export const peerId = (room: string, role: "coach" | "athlete") => `athloniq-${room.toUpperCase()}-${role}`;
 export const newRoomCode = () => Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");

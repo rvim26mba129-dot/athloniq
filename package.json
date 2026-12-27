@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "next lint",
     "serve:lan": "node server.mjs",
-    "serve:lan:dev": "node server.mjs --dev"
+    "serve:lan:dev": "node server.mjs --dev",
+    "test:unit": "tsx --test tests/analyzer.test.ts",
+    "test:e2e": "node tests/e2e.mjs",
+    "test": "npm run test:unit && npm run test:e2e"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.5.0",
@@ -26,8 +29,12 @@
     "@types/react-dom": "^18",
     "eslint": "^8",
     "eslint-config-next": "14.2.35",
+    "geckodriver": "^7.0.0",
     "postcss": "^8",
+    "selenium-webdriver": "^4.46.0",
     "tailwindcss": "^3.4.1",
-    "typescript": "^5"
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "ws": "^8.23.4"
   }
 }

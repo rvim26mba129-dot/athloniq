@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type Peer from "peerjs";
 import type { DataConnection } from "peerjs";
-import { Msg, Telemetry, peerId, newPeer, unpackLm } from "@/lib/live";
+import { Msg, Telemetry, STALE_MS, peerId, newPeer, unpackLm } from "@/lib/live";
 import type { Rep } from "@/lib/pose/squat";
 import { drawSkeleton } from "@/lib/pose/draw";
 
@@ -11,7 +11,8 @@ export default function CoachView({ room }: { room: string }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const connRef = useRef<DataConnection | null>(null);
-  const [state, setState] = useState<"starting" | "waiting" | "connected" | "error">("starting");
+  const lastMsg = useRef(0);
+  const [state, setState] = useState<"starting" | "waiting" | "lost" | "connected" | "error">("starting");
   const [error, setError] = useState("");
   const [m, setM] = useState<Telemetry | null>(null);
   const [reps, setReps] = useState<Rep[]>([]);
@@ -28,16 +29,20 @@ export default function CoachView({ room }: { room: string }) {
       peer.on("open", () => !dead && setState("waiting"));
       peer.on("error", (e) => {
         if (dead) return;
+        // peer-unavailable fires when the athlete vanishes mid-call. It is not fatal: keep the room open.
+        if (e.type === "peer-unavailable") return;
+        if (e.type === "network" || e.type === "disconnected") { peer?.reconnect(); return; }
         setError(e.type === "unavailable-id" ? "This room already has a coach open. Close the other tab or create a new room." : `Connection error: ${e.type}`);
         setState("error");
       });
       peer.on("connection", (conn) => {
         connRef.current?.close();
         connRef.current = conn;
-        conn.on("open", () => setState("connected"));
-        conn.on("close", () => { setState("waiting"); });
+        conn.on("open", () => { lastMsg.current = Date.now(); setState("connected"); });
+        conn.on("close", () => { if (connRef.current === conn) { connRef.current = null; setM(null); setState("waiting"); } });
         conn.on("data", (d) => {
           const msg = d as Msg;
+          lastMsg.current = Date.now();
           if (msg.t === "m") {
             setM(msg);
             const c = canvasRef.current, v = videoRef.current;
@@ -57,7 +62,13 @@ export default function CoachView({ room }: { room: string }) {
         call.on("stream", (s) => { if (videoRef.current) { videoRef.current.srcObject = s; videoRef.current.play().catch(() => {}); } });
       });
     })();
-    return () => { dead = true; connRef.current?.close(); peer?.destroy(); };
+    // An athlete that vanishes without a clean close (phone locked, Wi-Fi drop) stops sending heartbeats.
+    const watchdog = setInterval(() => {
+      if (connRef.current && Date.now() - lastMsg.current > STALE_MS) {
+        connRef.current.close(); connRef.current = null; setM(null); setState((s) => (s === "connected" ? "lost" : s));
+      }
+    }, 1000);
+    return () => { dead = true; clearInterval(watchdog); connRef.current?.close(); peer?.destroy(); };
   }, [room]);
 
   function sendNote(t: string) {
@@ -95,6 +106,7 @@ export default function CoachView({ room }: { room: string }) {
             <div className="absolute inset-0 flex items-center justify-center bg-black/70 p-4 text-center text-neutral-300">
               {state === "starting" && "Opening room…"}
               {state === "waiting" && `Waiting for the athlete to join with code ${room}…`}
+              {state === "lost" && `Connection lost. Waiting for the athlete to rejoin with code ${room}…`}
               {state === "error" && error}
             </div>
           )}

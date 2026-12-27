@@ -23,6 +23,14 @@ npm install && npm run build && npm run serve:lan
 - Accept the self-signed certificate warning on each device once. Windows: allow Node.js through the firewall (private networks).
 - `npm run dev` (plain HTTP) works for layout work on `localhost` only. Live view needs `serve:lan`.
 
+## Tests
+```bash
+npm run test:unit   # squat analyzer + live helpers (synthetic poses)
+npm run build && npm run test:e2e   # headless Firefox with fake camera; needs Firefox installed
+```
+The e2e suite starts its own HTTPS server on port 3555 and drives the real pages, using a scripted athlete peer for the live view.
+It cannot run real pose detection (no real body in a fake camera), so rep counting on a person still needs a manual test.
+
 ## Notes
 - Analysis logic: `src/lib/pose/squat.ts`. UI: `src/components/SquatRoom.tsx`.
 - Outputs are coach-support estimates, not certified measurement or medical advice.

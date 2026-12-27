@@ -6,11 +6,27 @@ import type Peer from "peerjs";
 import type { DataConnection } from "peerjs";
 import { SquatAnalyzer, Frame, Rep } from "@/lib/pose/squat";
 import { drawSkeleton } from "@/lib/pose/draw";
-import { Msg, Telemetry, newPeer, packLm, peerId } from "@/lib/live";
+import { HEARTBEAT_MS, Msg, Telemetry, newPeer, packLm, peerId } from "@/lib/live";
 
 const LOCAL_MODEL = "/models/pose_landmarker_lite.task";
 const REMOTE_MODEL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task";
+
+/** Downloads the model with a timeout so an unreachable host gives a clear error instead of hanging. */
+async function loadModel(): Promise<Uint8Array> {
+  for (const url of [LOCAL_MODEL, REMOTE_MODEL]) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 20000);
+    try {
+      const r = await fetch(url, { signal: ctl.signal });
+      if (r.ok) {
+        const buf = new Uint8Array(await r.arrayBuffer());
+        if (buf.byteLength > 100_000) return buf; // guards against an HTML error page
+      }
+    } catch { /* try next source */ } finally { clearTimeout(timer); }
+  }
+  throw new Error("Could not load the pose model. Check the internet connection, or place pose_landmarker_lite.task in public/models/.");
+}
 
 type Status = "idle" | "loading" | "running" | "error";
 type Facing = "user" | "environment";
@@ -25,6 +41,7 @@ export default function SquatRoom({ room }: { room?: string }) {
   const wakeRef = useRef<WakeLockSentinel | null>(null);
   const peerRef = useRef<Peer | null>(null);
   const connRef = useRef<DataConnection | null>(null);
+  const beatRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastSend = useRef(0);
   const lastRepsSent = useRef(-1);
   const lastVideoT = useRef(-1);
@@ -46,6 +63,8 @@ export default function SquatRoom({ room }: { room?: string }) {
     landmarkerRef.current = null;
     wakeRef.current?.release().catch(() => {});
     wakeRef.current = null;
+    if (beatRef.current) clearInterval(beatRef.current);
+    beatRef.current = null;
     connRef.current = null;
     peerRef.current?.destroy();
     peerRef.current = null;
@@ -69,21 +88,19 @@ export default function SquatRoom({ room }: { room?: string }) {
       v.srcObject = stream; await v.play();
       try { wakeRef.current = (await navigator.wakeLock?.request("screen")) ?? null; } catch { /* optional */ }
 
-      if (room) await connectCoach(stream);
-
+      const model = await loadModel();
       const { FilesetResolver, PoseLandmarker } = await import("@mediapipe/tasks-vision");
       const fileset = await FilesetResolver.forVisionTasks("/wasm");
-      const make = (path: string, delegate: "GPU" | "CPU") =>
+      const make = (delegate: "GPU" | "CPU") =>
         PoseLandmarker.createFromOptions(fileset, {
-          baseOptions: { modelAssetPath: path, delegate },
+          baseOptions: { modelAssetBuffer: model.slice(), delegate },
           runningMode: "VIDEO", numPoses: 1,
           minPoseDetectionConfidence: 0.3, minPosePresenceConfidence: 0.3, minTrackingConfidence: 0.3,
         });
-      const head = await fetch(LOCAL_MODEL, { method: "HEAD" }).catch(() => null);
-      const path = head?.ok ? LOCAL_MODEL : REMOTE_MODEL;
       let lmk: PoseLandmarker;
-      try { lmk = await make(path, "GPU"); } catch { lmk = await make(path, "CPU"); }
+      try { lmk = await make("GPU"); } catch { lmk = await make("CPU"); }
       landmarkerRef.current = lmk;
+      if (room) await connectCoach(stream);
       setStatus("running");
       loop();
     } catch (e) {
@@ -106,6 +123,8 @@ export default function SquatRoom({ room }: { room?: string }) {
         lastRepsSent.current = -1;
         setLink("connected");
         peer.call(peerId(room!, "coach"), stream);
+        if (beatRef.current) clearInterval(beatRef.current);
+        beatRef.current = setInterval(() => { if (conn.open) conn.send({ t: "ping" }); }, HEARTBEAT_MS);
       });
       conn.on("data", (d) => { const m = d as Msg; if (m.t === "note") setNote(m.text); });
       conn.on("close", () => { if (connRef.current === conn) connRef.current = null; setLink("waiting"); setTimeout(attempt, 2000); });
