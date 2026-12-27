@@ -3,6 +3,7 @@
 **Event:** investor and incubator demo, 4 January 2027
 **Audience:** lecturers and industry investors, in an incubation room with a projector
 **Format:** 5-minute live demo, then questions
+**Target markets:** USA, Europe and Australia. All prices are in US dollars (USD).
 **People:** Krishna plays the coach (laptop on the projector). A teammate plays the athlete (prepared demo phone), squatting with a stick.
 
 This document says what the demo must show, in what order, and how we check each part works. [STATUS.md](STATUS.md) tracks what is built today.
@@ -20,9 +21,9 @@ This document says what the demo must show, in what order, and how we check each
 | D7 | Network: venue Wi-Fi first, phone hotspot as fallback | Agreed |
 | D8 | Build Find a Coach with fictional coaches, the athlete dashboard, the unit-economics page and the role switcher | Agreed |
 | D9 | Build **all** public pages. **Corporate and Institutions are key pitch points** and get the most depth | Agreed |
-| D10 | Economics page uses illustrative INR figures, all labelled "Assumption" | **Assumed. Please confirm** |
-| D11 | Text logo "ATHLONIQ" in lime. No external brand guide | **Assumed. Please confirm** |
-| D12 | AI output is always labelled "coach-support estimate". No accuracy figures anywhere | **Assumed. Please confirm** |
+| D10 | All prices in USD, for the USA, Europe and Australia. Economics figures are illustrative and labelled "Assumption" | Agreed |
+| D11 | Text logo "ATHLONIQ" in lime. No external brand guide | Agreed |
+| D12 | AI output is always labelled "coach-support estimate". No accuracy figures anywhere | Agreed |
 
 ## 2. Demo storyline (5 minutes)
 
@@ -54,8 +55,8 @@ Every screen must meet the general requirements in section 4. IDs are used in th
 | PB4 | **Coach profile** `/coaches/[id]` | Bio, sports, experience, price for 30 and 60 min, sample reviews, available slots, **Book session** (mock confirmation screen, no payment, labelled "Payment simulated") |
 | PB5 | **How It Works** `/how-it-works` | Book, train live, get a report, track progress. Note that no video is uploaded |
 | PB6 | **AI Performance** `/ai` | What the AI measures for the squat (knee and hip angle, torso lean, depth, reps, bar-path estimate), what it does not do (no medical or injury diagnosis), and the roadmap for other sports |
-| PB7 | **Corporate** `/corporate` | *Key page.* Employee wellness programme: problem, offer (group and 1:1 sessions, participation reports), sample packages with illustrative prices, a sample organisation dashboard preview, CTA "Request a pilot" |
-| PB8 | **Institutions** `/institutions` | *Key page.* Schools, colleges and academies: access to specialist coaches, student progress tracking, coach-side tools, sample packages, dashboard preview, CTA "Request a pilot" |
+| PB7 | **Corporate** `/corporate` | *Key page.* Employee wellness programme: problem, offer (group and 1:1 sessions, participation reports), sample packages with illustrative USD prices, a sample organisation dashboard preview, CTA "Request a pilot" |
+| PB8 | **Institutions** `/institutions` | *Key page.* Schools, colleges and academies: access to specialist coaches, student progress tracking, coach-side tools, sample packages in USD, dashboard preview, CTA "Request a pilot" |
 | PB9 | **About** `/about` | Mission, the coach-first principle, stage ("prototype, validating with pilots"). No invented team, funding or customers |
 | PB10 | **Contact** `/contact` | Form (name, email, organisation type, message). Submitting shows "Thanks, this is a demo, nothing was sent" |
 | PB11 | **Login / Register** `/login` | Mock sign-in. Any input continues, then the user picks a role. Labelled "Demo login" |
@@ -88,18 +89,18 @@ Every screen must meet the general requirements in section 4. IDs are used in th
 
 | ID | Requirement |
 |---|---|
-| UE1 | Sliders: session price (₹), commission %, sessions per athlete per month, active athletes, AI subscription price and uptake %, B2B contracts and price per contract |
+| UE1 | Sliders: session price ($), commission %, sessions per athlete per month, active athletes, AI subscription price and uptake %, B2B contracts and price per contract |
 | UE2 | Outputs update instantly: revenue per session, monthly marketplace revenue, monthly AI subscription revenue, monthly B2B revenue, total, and coach payout per session |
 | UE3 | Each input is labelled "Assumption". A visible note says the figures are illustrative and not forecasts |
-| UE4 | Default values (D10, to confirm): ₹800 per session, 15% commission, 4 sessions per athlete per month, 200 athletes, ₹299 a month for AI with 20% uptake, 3 B2B contracts at ₹50,000 a month |
+| UE4 | Default values (illustrative): $50 per 60-minute session, 15% commission, 4 sessions per athlete per month, 200 athletes, $9.99 a month for AI with 20% uptake, 3 B2B contracts at $2,000 a month |
 
 ### 3.5 Seed data
 
 | ID | Requirement |
 |---|---|
-| SD1 | 6 coaches covering all 5 sports (2 in powerlifting). Indian names that are clearly fictional, initials avatars (no stock photos of real people), and a "Fictional" badge everywhere |
+| SD1 | 6 coaches covering all 5 sports (2 in powerlifting). international names from the USA, UK, Europe and Australia that are clearly fictional, prices in USD, initials avatars (no stock photos of real people), and a "Fictional" badge everywhere |
 | SD2 | 1 athlete (the teammate's demo profile) with 6 past sessions over 6 weeks showing gradual improvement |
-| SD3 | 1 fictional company and 1 fictional college for the organisation dashboard |
+| SD3 | 1 fictional company and 1 fictional college for the organisation dashboard, set in the target markets |
 | SD4 | Stored in code and in the laptop browser (localStorage). No database |
 
 ## 4. General requirements
@@ -155,4 +156,3 @@ These must all pass at the dress rehearsal (by 3 January).
 **Needs from the team:**
 - 1 Jan: a 10-second side-on clip of the teammate doing 3 stick squats, recorded on the demo phone.
 - Before 2 Jan: run the model download on the laptop once.
-- Confirm D10, D11 and D12.
