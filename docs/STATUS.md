@@ -120,15 +120,16 @@ flowchart LR
     ROOT --> BIZ["Investor extras"]
 
     PUB --> P1["Home"]
-    PUB --> P2["Sports, Find a Coach,<br/>Coach Profile, How It Works,<br/>AI Performance, Corporate,<br/>Institutions, About, Contact"]
+    PUB --> P4["Find a Coach,<br/>Coach Profile"]
+    PUB --> P2["Sports, How It Works,<br/>AI Performance, Corporate,<br/>Institutions, About, Contact"]
     PUB --> P3["Login / Register"]
 
     SES --> S1["Solo squat /squat"]
     SES --> S2["Live coach + athlete /live<br/>(coach side tested)"]
-    SES --> S3["Booking + mock payment"]
+    SES --> S3["Booking + simulated payment"]
     SES --> S4["Other lifts and sports"]
 
-    POR --> R1["Athlete, coach, organisation,<br/>admin dashboards"]
+    POR --> R1["Athlete, coach, organisation,<br/>admin dashboards (placeholders)"]
     POR --> R2["Role switcher"]
 
     BIZ --> B1["Unit-economics page"]
@@ -136,9 +137,9 @@ flowchart LR
     BIZ --> B3["Trusted HTTPS link<br/>for remote investors"]
     BIZ --> B4["5-minute demo script"]
 
-    class P1 ok
+    class P1,P4,S3,R2 ok
     class S1,S2 built
-    class P2,P3,S3,S4,R1,R2,B1,B2,B3,B4 none
+    class P2,P3,S4,R1,B1,B2,B3,B4 none
 ```
 
 ## Specifications by area
@@ -217,22 +218,33 @@ All rows are checked on **synthetic** poses. None has been checked against a rea
 | S16 | Athlete sees the coach's video | ❌ | Coach answers the call without sending a stream |
 | S17 | Session report is saved or exported | ❌ | Report lives in memory and is lost on refresh |
 
-### 6. Not built yet
+### 6. Marketplace and roles (added 27 Dec)
+
+| ID | Behaviour | State | Evidence |
+|---|---|---|---|
+| M1 | Header on every page: logo, navigation, role switcher. On phones a menu button opens the navigation | ✅ | E: "every page shows the header logo …", "mobile: header menu opens …" |
+| M2 | Footer badge on every page: "Prototype · fictional data · AI output is a coach-support estimate" | ✅ | E: "every page shows … footer badge" |
+| M3 | Find a Coach lists 6 fictional coaches across 5 sports, prices in USD, "Fictional" badge on each | ✅ | E: "Find a Coach lists 6 fictional coaches with USD prices" |
+| M4 | Filter by sport, and toggle 30 or 60 minute prices | ✅ | E: "sport filter and 30/60 toggle work" |
+| M5 | Coach profile: bio, specialties, prices, sample reviews, live AI note for powerlifting coaches | ✅ | E: "coach profile shows bio, prices …" |
+| M6 | Booking: pick length and one of 9 slots over the next 3 days, confirm with "Payment simulated", saved in the browser | ✅ | E: "booking: pick slot, confirm …", "booking survives a page reload" |
+| M7 | Role switcher (Athlete, Coach, Organisation, Admin) opens that dashboard and remembers the choice | ✅ | E: "role switcher changes dashboard and remembers the role" |
+
+### 7. Not built yet
 
 | ID | Item |
 |---|---|
-| X1 | Public pages: Sports, Find a Coach, Coach Profile, How It Works, AI Performance, Corporate, Institutions, About, Contact |
+| X1 | Public pages: Sports, How It Works, AI Performance, Corporate, Institutions, About, Contact |
 | X2 | Login / Register |
-| X3 | Athlete, coach, organisation and admin dashboards, and the role switcher |
-| X4 | Fictional coach seed data and storage (JSON or SQLite) |
-| X5 | Booking flow with mocked payment |
+| X3 | Full athlete, coach, organisation and admin dashboards (placeholders exist; the athlete one lists bookings) |
+| X4 | Seed data for athlete history and organisations |
 | X6 | Unit-economics page with a commission slider and labelled assumptions |
 | X7 | Demo reset button |
 | X8 | Trusted HTTPS link for investors on other networks (Cloudflare Tunnel or a cloud host) |
 | X9 | 5-minute demo script |
 | X10 | Other lifts and sports |
 
-### 7. Known issues
+### 8. Known issues
 
 | ID | Issue | Impact |
 |---|---|---|
@@ -256,7 +268,7 @@ These checks would move the most important amber and red items to green. Each ne
 
 ```bash
 npm run test:unit                  # 15 analyzer tests
-npm run build && npm run test:e2e  # 21 browser tests, needs Firefox
+npm run build && npm run test:e2e  # 30 browser tests, needs Firefox
 ```
 
-Last run: 15/15 unit and 21/21 browser tests passed.
+Last run: 15/15 unit and 30/30 browser tests passed.

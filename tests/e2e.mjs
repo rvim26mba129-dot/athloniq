@@ -117,7 +117,96 @@ try {
       ok(m[0] <= m[1], `${p}: ${m[0]} > ${m[1]}`);
     }
   });
+  await test("mobile: header menu opens and links to Find a Coach; coaches and profile pages fit", async () => {
+    await d.get(BASE + "/");
+    await (await d.findElement(By.css("button[aria-label='Menu']"))).click();
+    await (await d.findElement(By.xpath("//header/nav//a[normalize-space()='Find a Coach']"))).click();
+    await d.wait(until.urlContains("/coaches"), 8000);
+    for (const p of ["/coaches", "/coaches/marcus-hale", "/dashboard/athlete"]) {
+      await d.get(BASE + p);
+      const m = await d.executeScript("return [document.documentElement.scrollWidth,window.innerWidth]");
+      ok(m[0] <= m[1], `${p}: ${m[0]} > ${m[1]}`);
+    }
+  });
   await d.manage().window().setRect({ width: 1280, height: 900 });
+
+  console.log("Marketplace and roles");
+  await test("every page shows the header logo and the prototype footer badge", async () => {
+    for (const p of ["/", "/coaches", "/coaches/elena-rossi", "/live", "/dashboard/admin"]) {
+      await d.get(BASE + p);
+      const t = await text();
+      ok(t.includes("ATHLONIQ") && /Prototype · fictional data/.test(t), `${p} missing header/footer`);
+    }
+  });
+  await test("Find a Coach lists 6 fictional coaches with USD prices", async () => {
+    await d.get(BASE + "/coaches");
+    const cards = await d.findElements(By.css("a[data-coach]"));
+    ok(cards.length === 6, "cards: " + cards.length);
+    const t = await text();
+    ok((t.match(/fictional/gi) || []).length >= 6, "fictional badges");
+    ok(/\$50 \/ 60 min/.test(t), "USD 60-min price for Marcus");
+    ok(!/₹|INR/.test(t), "rupee shown");
+  });
+  await test("sport filter and 30/60 toggle work", async () => {
+    await d.get(BASE + "/coaches");
+    await (await d.findElement(By.xpath("//button[starts-with(normalize-space(),'Powerlifting')]"))).click();
+    await waitFor(async () => (await d.findElements(By.css("a[data-coach]"))).length === 2, 5000, "2 powerlifting coaches");
+    ok(await has("2 coaches"), "count text");
+    await (await d.findElement(By.xpath("//button[normalize-space()='30 min']"))).click();
+    await waitFor(async () => /\$30 \/ 30 min/.test(await text()), 5000, "30-min price");
+    await (await d.findElement(By.xpath("//button[normalize-space()='Yoga']"))).click();
+    await waitFor(async () => (await d.findElements(By.css("a[data-coach='elena-rossi']"))).length === 1 && (await d.findElements(By.css("a[data-coach]"))).length === 1, 5000, "yoga only");
+    await (await d.findElement(By.xpath("//button[normalize-space()='All sports']"))).click();
+    await waitFor(async () => (await d.findElements(By.css("a[data-coach]"))).length === 6, 5000, "all back");
+  });
+  await test("coach profile shows bio, prices, sample reviews and AI note for powerlifting", async () => {
+    await d.get(BASE + "/coaches");
+    await (await d.findElement(By.css("a[data-coach='marcus-hale']"))).click();
+    await d.wait(until.urlContains("/coaches/marcus-hale"), 8000);
+    const t = await text();
+    for (const s of ["Marcus Hale", "$30", "$50", "Reviews", "(sample)", "Live AI support in sessions", "not medical advice"]) ok(t.includes(s), "missing: " + s);
+    ok(/fictional profile/i.test(t), "missing: Fictional profile badge");
+    ok((await d.getTitle()).includes("Marcus Hale"), "title");
+  });
+  await test("unknown coach id returns the not-found page", async () => {
+    await d.get(BASE + "/coaches/nobody");
+    ok(/404|could not be found/i.test(await text()), "no 404");
+  });
+  await test("booking: pick slot, confirm (payment simulated), appears in athlete dashboard", async () => {
+    await d.get(BASE + "/dashboard/athlete");
+    await d.executeScript("localStorage.clear()");
+    await d.get(BASE + "/coaches/marcus-hale");
+    const cont = await d.findElement(By.xpath("//button[contains(.,'Pick a time')]"));
+    ok(!(await cont.isEnabled()), "continue should be disabled before a slot");
+    await (await d.findElement(By.xpath("//button[starts-with(normalize-space(),'30 min')]"))).click();
+    const slots = await waitFor(async () => { const b = await d.findElements(By.xpath("//aside//button[contains(.,'AM') or contains(.,'PM')]")); return b.length >= 9 ? b : null; }, 5000, "9 slots");
+    await slots[1].click();
+    await (await d.findElement(By.xpath("//button[contains(.,'Continue')]"))).click();
+    await waitFor(async () => (await has("Payment simulated")) && (await has("$30")), 5000, "confirm step");
+    await (await d.findElement(By.xpath("//button[normalize-space()='Confirm booking']"))).click();
+    await d.findElement(By.css("[data-testid='booking-done']"));
+    ok(await has("Payment simulated, no charge made"), "done text");
+    await (await d.findElement(By.xpath("//a[normalize-space()='View in athlete dashboard']"))).click();
+    await d.wait(until.urlContains("/dashboard/athlete"), 8000);
+    await waitFor(async () => { const t = await text(); return t.includes("Marcus Hale") && /30 min · \$30/.test(t); }, 5000, "booking listed");
+  });
+  await test("booking survives a page reload", async () => {
+    await d.navigate().refresh();
+    await waitFor(async () => (await has("Marcus Hale")), 5000, "booking after reload");
+  });
+  await test("role switcher changes dashboard and remembers the role", async () => {
+    await d.get(BASE + "/coaches");
+    const sel = async () => d.findElement(By.css("select[aria-label='Switch role']"));
+    for (const [val, url, title] of [["org", "/dashboard/org", "Organisation dashboard"], ["admin", "/dashboard/admin", "Admin dashboard"], ["coach", "/dashboard/coach", "Coach dashboard"]]) {
+      await (await sel()).findElement(By.css(`option[value='${val}']`)).click();
+      await d.wait(until.urlContains(url), 8000);
+      await waitFor(async () => (await has(title)), 5000, title);
+    }
+    await d.get(BASE + "/");
+    ok((await (await sel()).getAttribute("value")) === "coach", "role not remembered");
+    await d.get(BASE + "/dashboard/athlete");
+    await waitFor(async () => (await (await sel()).getAttribute("value")) === "athlete", 5000, "dashboard URL sets role");
+  });
 
   console.log("Room flow");
   let room;
